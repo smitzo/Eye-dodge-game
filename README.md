@@ -11,6 +11,12 @@ pip install -e ".[dev]"
 python -m eye_dodge
 ```
 
+For webcam eye, hand, and finger gesture controls, install the optional sensor extras:
+
+```bash
+pip install -e ".[sensors]"
+```
+
 You can also launch the compatibility entrypoint:
 
 ```bash
