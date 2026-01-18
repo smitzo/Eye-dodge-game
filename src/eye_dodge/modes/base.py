@@ -29,6 +29,7 @@ class BaseMode(ABC):
         self.time = 0.0
         self.spawn_timer = 0.0
         self.message = "Dodge the watchers"
+        self.hit_flash = 0.0
 
     @property
     def difficulty(self) -> Difficulty:
@@ -37,6 +38,7 @@ class BaseMode(ABC):
     def update(self, dt: float, input_state: InputState) -> None:
         self.time += dt
         self.score.elapsed += dt
+        self.hit_flash = max(0.0, self.hit_flash - dt)
         self.player.tick(dt)
         self._move_player(dt, input_state)
         self._tick_entities(dt)
@@ -64,9 +66,16 @@ class BaseMode(ABC):
         draw_text(surface, fonts.body, f"Score {self.score.score}", (26, 58))
         draw_text(surface, fonts.body, f"Level {self.score.level}", (180, 58), PALETTE.gold)
         draw_text(surface, fonts.body, f"Lives {self.score.lives}", (286, 58), PALETTE.coral if self.score.lives == 1 else PALETTE.text)
+        draw_text(surface, fonts.body, f"Combo {self.score.combo}", (392, 58), PALETTE.lime if self.score.combo else PALETTE.muted)
         draw_text(surface, fonts.small, self.message, (26, 92), PALETTE.muted)
+        if self.score.events:
+            draw_text(surface, fonts.small, "  ".join(self.score.events[-3:]), (26, 112), PALETTE.gold)
         draw_meter(surface, pygame.Rect(WIDTH - 190, 30, 150, 10), 1 - self.player.dash_cooldown / 0.9, self.accent)
         draw_text(surface, fonts.small, "dash", (WIDTH - 190, 44), PALETTE.muted)
+        if self.hit_flash > 0:
+            overlay = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
+            overlay.fill((247, 106, 111, int(90 * self.hit_flash)))
+            surface.blit(overlay, (0, 0))
 
     def reset(self) -> None:
         self.__init__(self.rng)
@@ -114,6 +123,7 @@ class BaseMode(ABC):
         for hazard in list(self.hazards):
             if self.player.pos.distance_to(hazard.pos) <= self.player.radius + hazard.radius * 0.72:
                 self.score.hit()
+                self.hit_flash = 0.7
                 self.player.invulnerable_for = 1.0
                 self.message = "Hit! regain rhythm"
                 if hazard in self.hazards:
