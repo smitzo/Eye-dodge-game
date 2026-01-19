@@ -44,6 +44,7 @@ class EyeDodgeApp:
                     self.mouse_target = Vec2(*event.pos)
             self._handle_events(events)
             self._update(dt)
+            self._handle_sensor_confirm()
             self._draw()
         self.sensor.stop()
         pygame.quit()
@@ -178,6 +179,17 @@ class EyeDodgeApp:
         else:
             self.sensor = SensorController(SensorConfig(WIDTH, HEIGHT, enabled=True))
             self.sensor.start()
+
+    def _handle_sensor_confirm(self) -> None:
+        snapshot = self.sensor.snapshot()
+        if not snapshot.open_palm:
+            return
+        if self.state == "menu":
+            self._start_selected()
+        elif self.state == "paused":
+            self.state = "playing"
+        elif self.state == "game_over":
+            self._start_selected()
 
 
 def main(argv: list[str] | None = None) -> int:
