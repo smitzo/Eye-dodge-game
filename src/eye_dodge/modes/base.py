@@ -11,6 +11,7 @@ import pygame
 from ..difficulty import Difficulty, difficulty_for
 from ..input_state import InputState
 from ..models import Collectible, Hazard, Player, ScoreState, Vec2
+from ..particles import ParticleBurst
 from ..settings import HEIGHT, PALETTE, PLAYER_RADIUS, WIDTH
 from ..ui import Fonts, draw_eye, draw_meter, draw_text
 
@@ -30,6 +31,7 @@ class BaseMode(ABC):
         self.spawn_timer = 0.0
         self.message = "Dodge the watchers"
         self.hit_flash = 0.0
+        self.particles = ParticleBurst(self.rng)
 
     @property
     def difficulty(self) -> Difficulty:
@@ -42,6 +44,7 @@ class BaseMode(ABC):
         self.player.tick(dt)
         self._move_player(dt, input_state)
         self._tick_entities(dt)
+        self.particles.update(dt)
         self._spawn(dt)
         self._collide()
         self.score.level = self.difficulty.level
@@ -54,6 +57,7 @@ class BaseMode(ABC):
             pygame.draw.circle(surface, PALETTE.white, (int(collectible.pos.x), int(collectible.pos.y)), int(collectible.radius * 0.45), 1)
         for hazard in self.hazards:
             draw_eye(surface, (int(hazard.pos.x), int(hazard.pos.y)), int(hazard.radius), hazard.color, self.time + hazard.pulse, alert=hazard.kind == "laser")
+        self.particles.draw(surface)
         color = PALETTE.white if not self.player.protected else self.accent
         pygame.draw.circle(surface, color, (int(self.player.pos.x), int(self.player.pos.y)), int(self.player.radius))
         pygame.draw.circle(surface, self.accent, (int(self.player.pos.x), int(self.player.pos.y)), int(self.player.radius + 7), 2)
@@ -101,6 +105,7 @@ class BaseMode(ABC):
             self.player.dash_cooldown = 0.9
             self.player.dash_flash = 0.18
             self.score.add_points(25, "Dash")
+            self.particles.burst(self.player.pos, self.accent, count=8, speed=120)
         self.player.pos.clamp(self.player.radius, 118, WIDTH - self.player.radius, HEIGHT - self.player.radius)
 
     def _tick_entities(self, dt: float) -> None:
@@ -117,6 +122,7 @@ class BaseMode(ABC):
                 self.score.add_combo()
                 bonus = collectible.value + self.score.combo * 6
                 self.score.add_points(bonus, f"+{bonus}")
+                self.particles.burst(collectible.pos, collectible.color, count=16, speed=210)
                 self.collectibles.remove(collectible)
         if self.player.protected:
             return
@@ -124,6 +130,7 @@ class BaseMode(ABC):
             if self.player.pos.distance_to(hazard.pos) <= self.player.radius + hazard.radius * 0.72:
                 self.score.hit()
                 self.hit_flash = 0.7
+                self.particles.burst(self.player.pos, PALETTE.coral, count=22, speed=260)
                 self.player.invulnerable_for = 1.0
                 self.message = "Hit! regain rhythm"
                 if hazard in self.hazards:
