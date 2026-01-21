@@ -31,6 +31,7 @@ class EyeDodgeApp:
         self.sensor = SensorController(SensorConfig(WIDTH, HEIGHT, enabled=use_sensors))
         self.sensor.start()
         self.saved_game_over = False
+        self._palm_was_open = False
 
     def run(self) -> int:
         running = True
@@ -183,7 +184,11 @@ class EyeDodgeApp:
     def _handle_sensor_confirm(self) -> None:
         snapshot = self.sensor.snapshot()
         if not snapshot.open_palm:
+            self._palm_was_open = False
             return
+        if self._palm_was_open:
+            return
+        self._palm_was_open = True
         if self.state == "menu":
             self._start_selected()
         elif self.state == "paused":
