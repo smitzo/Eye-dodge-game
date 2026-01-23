@@ -63,6 +63,11 @@ class EyeDodgeApp:
                         self._start_selected()
                     elif event.key == pygame.K_h:
                         self._toggle_sensors()
+                    elif event.key == pygame.K_l:
+                        self.state = "leaderboard"
+                elif self.state == "leaderboard":
+                    if event.key in (pygame.K_ESCAPE, pygame.K_l):
+                        self.state = "menu"
                 elif self.state == "playing":
                     if event.key == pygame.K_p:
                         self.state = "paused"
@@ -107,6 +112,8 @@ class EyeDodgeApp:
         draw_background(self.screen, pygame.time.get_ticks() / 1000)
         if self.state == "menu":
             self._draw_menu()
+        elif self.state == "leaderboard":
+            self._draw_leaderboard()
         else:
             self.mode.draw(self.screen, self.fonts)
             self._draw_sensor_badge()
@@ -129,6 +136,23 @@ class EyeDodgeApp:
         panel = pygame.Rect(58, HEIGHT - 96, WIDTH - 116, 54)
         draw_panel(self.screen, panel)
         draw_text(self.screen, self.fonts.small, "Move: arrows/WASD/mouse  Dash: Space/pinch  Sensors: H  Pause: P", (panel.x + 18, panel.y + 19), PALETTE.muted)
+        draw_text(self.screen, self.fonts.small, "Leaderboard: L", (WIDTH - 190, panel.y + 19), PALETTE.gold)
+
+    def _draw_leaderboard(self) -> None:
+        draw_text(self.screen, self.fonts.title, "Leaderboard", (54, 42), PALETTE.text)
+        draw_text(self.screen, self.fonts.body, "Top local runs across every mode", (58, 112), PALETTE.muted)
+        records = self.store.load()[:10]
+        panel = pygame.Rect(58, 170, WIDTH - 116, 440)
+        draw_panel(self.screen, panel)
+        if not records:
+            draw_centered(self.screen, self.fonts.heading, "No runs yet", panel.center, PALETTE.muted)
+        for index, record in enumerate(records):
+            y = panel.y + 28 + index * 38
+            draw_text(self.screen, self.fonts.body, f"{index + 1:02d}", (panel.x + 24, y), PALETTE.gold)
+            draw_text(self.screen, self.fonts.body, record.mode.replace("_", " ").title(), (panel.x + 80, y), PALETTE.text)
+            draw_text(self.screen, self.fonts.body, f"{record.score}", (panel.x + 420, y), PALETTE.cyan)
+            draw_text(self.screen, self.fonts.small, f"level {record.level}  combo {record.combo}  {record.seconds}s", (panel.x + 570, y + 4), PALETTE.muted)
+        draw_text(self.screen, self.fonts.small, "Esc returns to menu", (58, HEIGHT - 70), PALETTE.muted)
 
     def _draw_sensor_badge(self) -> None:
         snapshot = self.sensor.snapshot()
