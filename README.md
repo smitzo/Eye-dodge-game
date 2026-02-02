@@ -23,6 +23,12 @@ You can also launch the compatibility entrypoint:
 python game1.py
 ```
 
+Enable sensors at launch:
+
+```bash
+python -m eye_dodge --sensors
+```
+
 ## Controls
 
 - Move: `WASD`, arrow keys, or mouse
@@ -30,6 +36,10 @@ python game1.py
 - Select / confirm: `Enter` or click
 - Pause: `P`
 - Back: `Esc`
+- Sensor toggle: `H`
+- Leaderboard: `L`
+
+When sensors are enabled, eye gaze and index-finger position can steer the player. Pinch to dash and show an open palm to confirm menu actions.
 
 ## Game Modes
 
@@ -47,3 +57,25 @@ The arcade includes five score-focused subgames with escalating levels:
 - Responsive, good-looking UI without requiring webcam hardware.
 - Deterministic logic that can be tested headlessly.
 - Small, meaningful commits that show how the project grows.
+
+## Project Structure
+
+```text
+src/eye_dodge/
+  app.py              # Pygame window, menu, state flow
+  sensors.py          # Optional eye, hand, and finger tracking
+  modes/              # Five playable subgames
+  models.py           # Core gameplay dataclasses
+  storage.py          # Local high-score persistence
+  ui.py               # Shared rendering helpers
+tests/                # Headless logic and mode tests
+docs/                 # Architecture and sensor notes
+```
+
+## Quality Checks
+
+```bash
+scripts/check.sh
+```
+
+The check script compiles the source tree and runs the pytest suite.
