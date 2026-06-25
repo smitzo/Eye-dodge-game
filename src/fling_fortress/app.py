@@ -2,31 +2,36 @@
 
 from __future__ import annotations
 
-import math
 import sys
 
 import pygame
 
 from .physics import (
-    Level,
+    BIRD_BY_KEY,
+    BirdCharacter,
     Projectile,
     Vec2,
+    bird_lineup,
+    blast_damage,
     build_level,
     collide_projectile_with_block,
     collide_projectile_with_target,
+    dash_projectile,
+    split_projectile,
 )
 from .settings import (
-    BIRD,
     DIRT,
     FPS,
     GOLD,
     GROUND,
     GROUND_Y,
     HEIGHT,
+    ICE,
     SHADOW,
     SKY,
     SKY_DARK,
     SLINGSHOT_POS,
+    STEEL,
     STONE,
     TARGET,
     TEXT,
@@ -52,10 +57,12 @@ class FlingFortressApp:
         self.best = 0
         self.level = build_level(self.level_number)
         self.shots_left = self.level.spec.shots
+        self.lineup = bird_lineup(self.level_number, self.level.spec.shots)
+        self.next_shot_index = 0
         self.state = "aiming"
         self.dragging = False
         self.drag_pos = Vec2(*SLINGSHOT_POS)
-        self.projectile: Projectile | None = None
+        self.projectiles: list[Projectile] = []
         self.message = "Drag from the slingshot and release"
 
     def run(self) -> int:
@@ -80,6 +87,8 @@ class FlingFortressApp:
                 self._load_level(self.level_number)
             elif event.key == pygame.K_RETURN and self.state == "level_clear":
                 self._next_level()
+            elif event.key == pygame.K_SPACE and self.state == "flying":
+                self._activate_power()
         elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             mouse = Vec2(*event.pos)
             if self.state == "level_clear":
@@ -99,22 +108,27 @@ class FlingFortressApp:
             self._launch()
 
     def _update(self, dt: float) -> None:
-        if self.projectile and self.state == "flying":
-            self.projectile.update(dt, self.level.spec.gravity, self.level.spec.wind)
-            for block in list(self.level.blocks):
-                if block.alive and collide_projectile_with_block(self.projectile, block):
-                    self.score += 18
-            for target in list(self.level.targets):
-                if target.alive and collide_projectile_with_target(self.projectile, target):
-                    self.score += 120
+        if self.projectiles and self.state == "flying":
+            for projectile in list(self.projectiles):
+                projectile.update(dt, self.level.spec.gravity, self.level.spec.wind)
+                for block in list(self.level.blocks):
+                    if block.alive and collide_projectile_with_block(projectile, block):
+                        self.score += 18
+                        if projectile.character == "bomb":
+                            self._explode(projectile)
+                for target in list(self.level.targets):
+                    if target.alive and collide_projectile_with_target(projectile, target):
+                        self.score += 120
+                        if projectile.character == "bomb":
+                            self._explode(projectile)
             self.level.blocks = [block for block in self.level.blocks if block.alive]
+            self.projectiles = [projectile for projectile in self.projectiles if projectile.active]
             if self.level.cleared:
                 self.score += self.level.spec.score_bonus + self.shots_left * 350
                 self.best = max(self.best, self.score)
                 self.state = "level_clear"
                 self.message = "Fortress cleared"
-            elif not self.projectile.active:
-                self.projectile = None
+            elif not self.projectiles:
                 if self.shots_left <= 0:
                     self.best = max(self.best, self.score)
                     self.state = "game_over"
@@ -131,24 +145,61 @@ class FlingFortressApp:
         if pull.length() < 12:
             self.message = "Pull farther to launch"
             return
+        bird = self._current_bird()
         velocity = pull * 5.8
-        self.projectile = Projectile(anchor, velocity)
+        self.projectiles = [Projectile(anchor, velocity, bird.radius, bird.key, bird.damage_scale)]
         self.shots_left -= 1
+        self.next_shot_index += 1
         self.state = "flying"
-        self.message = "Bird away"
+        self.message = f"{bird.name} away - Space for power"
 
     def _load_level(self, number: int) -> None:
         self.level_number = number
         self.level = build_level(number)
         self.shots_left = self.level.spec.shots
+        self.lineup = bird_lineup(number, self.level.spec.shots)
+        self.next_shot_index = 0
         self.state = "aiming"
         self.dragging = False
         self.drag_pos = Vec2(*SLINGSHOT_POS)
-        self.projectile = None
-        self.message = "Drag from the slingshot and release"
+        self.projectiles = []
+        self.message = f"{self._current_bird().name}: {self._current_bird().description}"
 
     def _next_level(self) -> None:
         self._load_level(self.level_number + 1)
+
+    def _current_bird(self) -> BirdCharacter:
+        index = min(self.next_shot_index, len(self.lineup) - 1)
+        return self.lineup[index]
+
+    def _activate_power(self) -> None:
+        if not self.projectiles:
+            return
+        active = self.projectiles[0]
+        bird = BIRD_BY_KEY[active.character]
+        if bird.power == "split":
+            extra = split_projectile(active)
+            if extra:
+                self.projectiles.extend(extra)
+                self.message = "Blue split!"
+        elif bird.power == "dash":
+            dash_projectile(active)
+            self.message = "Dash surge!"
+        elif bird.power == "blast":
+            self._explode(active)
+        elif bird.power == "heavy":
+            active.damage_scale = max(active.damage_scale, 1.85)
+            active.power_used = True
+            self.message = "Tank smash armed"
+
+    def _explode(self, projectile: Projectile) -> None:
+        if projectile.power_used:
+            return
+        projectile.power_used = True
+        projectile.active = False
+        hits = blast_damage(projectile.pos, self.level.blocks, self.level.targets, radius=118, force=130)
+        self.score += hits * 45
+        self.message = "Bomb blast!"
 
     def _draw(self) -> None:
         self._draw_world()
@@ -172,7 +223,7 @@ class FlingFortressApp:
 
     def _draw_fortress(self) -> None:
         for block in self.level.blocks:
-            color = STONE if block.material == "stone" else WOOD
+            color = {"stone": STONE, "wood": WOOD, "ice": ICE, "steel": STEEL}[block.material]
             rect = pygame.Rect(int(block.x), int(block.y), int(block.w), int(block.h))
             pygame.draw.rect(self.screen, SHADOW, rect.move(4, 4), border_radius=5)
             pygame.draw.rect(self.screen, color, rect, border_radius=5)
@@ -200,7 +251,7 @@ class FlingFortressApp:
             pygame.draw.line(self.screen, (45, 32, 31), (anchor.x + 8, anchor.y - 22), (bird_pos.x, bird_pos.y), 4)
             self._draw_trajectory(anchor - bird_pos)
         if self.state == "aiming":
-            self._draw_bird(bird_pos)
+            self._draw_bird(bird_pos, self._current_bird())
 
     def _draw_trajectory(self, pull: Vec2) -> None:
         pos = Vec2(*SLINGSHOT_POS)
@@ -214,17 +265,22 @@ class FlingFortressApp:
             pygame.draw.circle(self.screen, WHITE, (int(x), int(y)), max(2, 6 - step // 4))
 
     def _draw_projectile(self) -> None:
-        if self.projectile:
-            self._draw_bird(self.projectile.pos)
+        for projectile in self.projectiles:
+            self._draw_bird(projectile.pos, BIRD_BY_KEY[projectile.character])
 
-    def _draw_bird(self, pos: Vec2) -> None:
+    def _draw_bird(self, pos: Vec2, bird: BirdCharacter) -> None:
         center = (int(pos.x), int(pos.y))
-        pygame.draw.circle(self.screen, SHADOW, (center[0] + 3, center[1] + 5), 17)
-        pygame.draw.circle(self.screen, BIRD, center, 17)
-        pygame.draw.polygon(self.screen, GOLD, [(center[0] + 13, center[1] - 2), (center[0] + 29, center[1] + 3), (center[0] + 13, center[1] + 8)])
+        radius = int(bird.radius)
+        pygame.draw.circle(self.screen, SHADOW, (center[0] + 3, center[1] + 5), radius)
+        pygame.draw.circle(self.screen, bird.color, center, radius)
+        pygame.draw.polygon(self.screen, GOLD, [(center[0] + radius - 4, center[1] - 2), (center[0] + radius + 14, center[1] + 3), (center[0] + radius - 4, center[1] + 8)])
         pygame.draw.circle(self.screen, WHITE, (center[0] + 4, center[1] - 6), 5)
         pygame.draw.circle(self.screen, TEXT, (center[0] + 6, center[1] - 6), 2)
         pygame.draw.line(self.screen, TEXT, (center[0] - 10, center[1] - 10), (center[0] + 2, center[1] - 13), 3)
+        if bird.power == "blast":
+            pygame.draw.circle(self.screen, (245, 112, 54), (center[0] - 7, center[1] + 5), 4)
+        elif bird.power == "split":
+            pygame.draw.circle(self.screen, WHITE, (center[0] - 8, center[1] + 7), 3)
 
     def _draw_hud(self) -> None:
         title = self.font_title.render(TITLE, True, TEXT)
@@ -235,14 +291,27 @@ class FlingFortressApp:
             f"Best {self.best}",
             f"Birds {self.shots_left}",
             f"Wind {self.level.spec.wind:+.0f}",
+            self.level.spec.structure.title(),
         ]
         x = 32
         for line in lines:
             image = self.font.render(line, True, TEXT)
             self.screen.blit(image, (x, 88))
             x += image.get_width() + 28
-        hint = self.font_small.render(f"{self.message}  |  R restart  Esc quit", True, TEXT)
+        hint = self.font_small.render(f"{self.message}  |  Space power  R restart  Esc quit", True, TEXT)
         self.screen.blit(hint, (32, 120))
+        self._draw_lineup()
+
+    def _draw_lineup(self) -> None:
+        x = 32
+        y = 150
+        label = self.font_small.render("Lineup", True, TEXT)
+        self.screen.blit(label, (x, y - 23))
+        for index, bird in enumerate(self.lineup[self.next_shot_index : self.next_shot_index + 6]):
+            center = Vec2(x + index * 44 + 16, y + 16)
+            self._draw_bird(center, bird)
+            if index == 0 and self.state == "aiming":
+                pygame.draw.circle(self.screen, GOLD, (int(center.x), int(center.y)), int(bird.radius + 7), 2)
 
     def _draw_overlay(self) -> None:
         layer = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)

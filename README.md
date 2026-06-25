@@ -21,19 +21,30 @@ python3 game1.py
 
 - Aim: click and drag from the slingshot
 - Launch: release the mouse
+- Activate bird power: `Space`
 - Restart level: `R`
 - Next level after clear: `Enter` or click
 - Quit: `Esc`
+
+## Birds
+
+- **Red**: balanced bird with dependable damage.
+- **Blue**: splits into three smaller birds in flight.
+- **Bomb**: explodes with area damage.
+- **Dash**: surges forward when powered.
+- **Tank**: heavy wall breaker with stronger impact.
 
 ## Difficulty
 
 Each cleared level increases the pressure:
 
 - More targets appear in the fortress.
-- Blocks gain health and structures get wider.
+- Blocks gain health and structures vary between tower, pyramid, bridge, stair, castle, and scatter layouts.
 - Wind becomes stronger and changes direction.
 - Shot count tightens as the level climbs.
 - Targets score more when cleared quickly.
+
+Levels are generated procedurally, so the game keeps going as long as you keep clearing fortresses.
 
 ## Checks
 
