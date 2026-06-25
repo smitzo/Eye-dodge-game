@@ -3,9 +3,9 @@ requires = ["setuptools>=69", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "eye-dodge-arcade"
+name = "fling-fortress"
 version = "1.0.0"
-description = "A polished Pygame arcade with five eye-dodge challenge modes."
+description = "A Pygame slingshot destruction game with escalating difficulty."
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
@@ -13,16 +13,12 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-sensors = [
-    "opencv-python>=4.9,<5",
-    "mediapipe>=0.10,<1",
-]
 dev = [
     "pytest>=8,<9",
 ]
 
 [project.scripts]
-eye-dodge = "eye_dodge.__main__:main"
+fling-fortress = "fling_fortress.__main__:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

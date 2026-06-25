@@ -1,4 +1,4 @@
-"""Eye Dodge Arcade package."""
+"""Fling Fortress package."""
 
 __all__ = ["__version__"]
 

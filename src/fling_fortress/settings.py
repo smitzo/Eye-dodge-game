@@ -1,0 +1,21 @@
+"""Game settings."""
+
+WIDTH = 1180
+HEIGHT = 720
+FPS = 60
+GROUND_Y = 630
+SLINGSHOT_POS = (170, 545)
+TITLE = "Fling Fortress"
+
+SKY = (129, 204, 232)
+SKY_DARK = (80, 154, 194)
+GROUND = (91, 148, 77)
+DIRT = (124, 86, 55)
+WOOD = (151, 102, 58)
+STONE = (124, 132, 140)
+TARGET = (98, 177, 88)
+BIRD = (225, 69, 58)
+TEXT = (31, 42, 56)
+WHITE = (255, 255, 255)
+GOLD = (241, 184, 70)
+SHADOW = (36, 48, 62)

@@ -1,4 +1,4 @@
-"""Compatibility launcher for the original project entrypoint."""
+"""Compatibility launcher."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from eye_dodge.app import main
+from fling_fortress.app import main
 
 
 if __name__ == "__main__":
